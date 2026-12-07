@@ -1,5 +1,5 @@
-from typing import Any, Callable, Final, Iterable, Literal, Self, Coroutine, Generator
-from contextlib import contextmanager
+from dataclasses import dataclass, field
+from typing import Any, Callable, Final, Iterable, Literal, Self
 import uuid
 import hashlib
 from concurrent.futures import ThreadPoolExecutor
@@ -7,10 +7,36 @@ from concurrent.futures import ThreadPoolExecutor
 from litellm.chat_completions.dispatch import ChatResult
 import numpy as np
 import networkx as nx
-from networkx.generators.random_graphs import erdos_renyi_graph
 
 from ._completion import Completion
 from .message import string_content
+
+
+@dataclass
+class AgentInbox:
+    messages: dict["Agent", str] = field(default_factory=dict)
+
+    def format(
+        self,
+        format: str = "Agent {agent_hash} said {message}",
+        delimiter: str = "\n",
+        instruction: str = "",
+    ) -> str:
+        messages = []
+        
+        for agent, message in self.messages.items():
+            messages.append(format.format(agent_hash=agent.short_hash, message=message))
+        
+        if instruction:
+            messages.append(instruction)
+        
+        return delimiter.join(messages)
+    
+    def clear(self) -> None:
+        self.messages.clear()
+    
+    def receive(self, message: str, sender: "Agent") -> None:
+        self.messages[sender] = message
 
 
 class Agent:
@@ -25,39 +51,24 @@ class Agent:
         self.uuid: Final[str] = str(uuid.uuid4())
         self.short_hash = hashlib.sha256(self.uuid.encode()).hexdigest()[:12]
         self.messages = []
-        self.agent_message_buffer = {}
+        self.inbox: Final[AgentInbox] = AgentInbox()
     
-    def flush_message_buffer(
-        self,
-        format: str = "Agent {agent_hash} said {message}",
-        delimiter: str = "\n",
-        instruction: str = "",
-    ) -> str:
-        messages = []
-
-        for agent_hash, message in self.agent_message_buffer.items():
-            messages.append(format.format(agent_hash=agent_hash, message=message))
-        
-        if instruction:
-            messages.append(instruction)
-
-        other_agent_message_summary = delimiter.join(messages)
-        self.agent_message_buffer = {}
-
-        return other_agent_message_summary
-    
-    def last_message_string_content(self) -> str:
+    def last_message_content(self) -> str:
         return string_content(self.messages[-1])
 
-    def send_agent_message(self, message: str, other_agents: Iterable[Self]) -> None:
-        for other_agent in other_agents:
-            other_agent.agent_message_buffer[self.short_hash] = message
+    def send(self, message: str, other_agent: Self) -> None:
+        other_agent.receive(message, self)
     
-    def send_agent_last_message(self, other_agents: Iterable[Self]) -> None:
-        self.send_agent_message(self.last_message_string_content(), other_agents)
+    def send_all(self, message: str, other_agents: Iterable[Self]) -> None:
+        for other_agent in other_agents:
+            self.send(message, other_agent)
+
+    def receive(self, message: str, other_agent: Self) -> None:
+        self.inbox.receive(message, other_agent)
 
     def reset(self) -> None:
         self.messages = []
+        self.inbox.clear()
     
     def completion(self, messages: list[dict[str, Any]]) -> ChatResult:
         self.messages.extend(messages)
@@ -292,7 +303,7 @@ def agent_graph(
     adjacency_matrix: np.ndarray | None = None,
     agent_factory: Callable[[], Agent] | None = None,
     agents: Iterable[Agent] | None = None,
-    degree: int = 1,  # used for circulant and Ramanujan graphs
+    degree: int = 1,  # used for circulant, tree (branching factor), random, and Ramanujan graphs
 ) -> AgentGraph:
     if topology is not None and adjacency_matrix is not None:
         raise ValueError("topology and adjacency matrix cannot be provided together")
@@ -315,8 +326,11 @@ def agent_graph(
         case "ring":
             adjacency_matrix = nx.to_numpy_array(nx.cycle_graph(num_agents))
         case "tree":
+            if degree < 1:
+                raise ValueError("degree must be >= 1 for tree topology (branching factor)")
+
             tree = nx.empty_graph(num_agents)
-            tree.add_edges_from(((i - 1) // 2, i) for i in range(1, num_agents))
+            tree.add_edges_from(((i - 1) // degree, i) for i in range(1, num_agents))
             adjacency_matrix = nx.to_numpy_array(tree)
         case "circulant":
             if degree < 1:

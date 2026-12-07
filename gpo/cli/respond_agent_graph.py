@@ -68,8 +68,9 @@ def main() -> None:
     )
 
     with graph:
-        graph.broadcast([{"role": "user", "content": f"Write a five-word poem about {args.subject}."}])
-        responses = graph.visit(lambda agent: agent.last_message_string_content())
+        # graph.broadcast([{"role": "user", "content": f"Write a five-word poem about {args.subject}."}])
+        graph.broadcast([{"role": "user", "content": f"Write a concise proof of Hall's marriage theorem."}])
+        responses = graph.visit(lambda agent: agent.last_message_content())
 
         for agent, response in responses.items():
             print(f"{agent.name}: {response}")
@@ -77,15 +78,16 @@ def main() -> None:
         
         for round_num in range(args.num_rounds):
             print(f"Round {round_num + 1}")
-            graph.propagate(lambda agent, neighbors: agent.send_agent_last_message(neighbors))
-            responses = graph.visit(lambda agent: agent.completion([{"role": "user", "content": agent.flush_message_buffer(
-                instruction=f"Pick the most complicated poem that you have seen so far (including your own) and make it even more complicated while still keeping it five words long about {args.subject}. Respond with the poem only.",
+            graph.propagate(lambda agent, neighbors: agent.send_all(agent.last_message_content(), neighbors))
+            responses = graph.visit(lambda agent: agent.completion([{"role": "user", "content": agent.inbox.format(
+                # instruction=f"Pick the most complicated poem that you have seen so far (including your own) and make it even more complicated while still keeping it five words long about {args.subject}. Respond with the poem only.",
+                instruction=f"Pick the most concise proof that you have seen so far (including your own) of Hall's marriage theorem and make it even more concise. Respond with the full self-contained proof only.",
             )}]))
             lengths = []
 
             for agent, response in responses.items():
-                print(f"{agent.name}: {agent.last_message_string_content()}")
-                lengths.append(len(agent.last_message_string_content()))
+                print(f"{agent.name}: {agent.last_message_content()}")
+                lengths.append(len(agent.last_message_content()))
                 print()
 
             with open(args.output_jsonl, "a") as f:
@@ -93,7 +95,7 @@ def main() -> None:
                     f.write(json.dumps({
                         "trial_id": trial_id,
                         "agent": agent.name,
-                        "response": agent.last_message_string_content(),
+                        "response": agent.last_message_content(),
                         "round": round_num,
                         "subject": args.subject,
                         "topology": args.topology,
@@ -103,7 +105,7 @@ def main() -> None:
                     }) + "\n")
             print(f"Average length: {sum(lengths) / len(lengths)}")
         
-        responses = graph.visit(lambda agent: agent.last_message_string_content())
+        responses = graph.visit(lambda agent: agent.last_message_content())
 
 
 if __name__ == "__main__":
