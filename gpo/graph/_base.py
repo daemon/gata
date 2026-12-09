@@ -17,6 +17,10 @@ class GraphTopology(StrEnum):
     WHEEL = "wheel"
     CIRCULANT = "circulant"
     RAMANUJAN = "ramanujan"
+    CLIQUE_DISTRIBUTED_LEAVES = "clique_distributed_leaves"
+    CLIQUE_SINGLE_HUB_LEAVES = "clique_single_hub_leaves"
+    HUB_FIRST = "hub_first"
+    BIPARTITE_MULTIHUB = "bipartite_multihub"
 
 
 class Graph[T]:
@@ -38,6 +42,15 @@ class Graph[T]:
         return list(self.graph.neighbors(node))
 
     def transform[U: Hashable](self, fn: Callable[[T, list[T]], U]) -> "Graph[U]":
+        """
+        Creates a new graph with the same topology but the nodes transformed by the given function.
+
+        Args:
+            fn: A function that takes a node and its neighbors and returns a new node.
+
+        Returns:
+            The new graph.
+        """
         futures = []
 
         for node in self.nodes:
@@ -136,6 +149,7 @@ class Graph[T]:
         node_factory: Callable[[], T] | None = None,
         nodes: Iterable[T] | None = None,
         degree: int = 1,  # used for circulant, tree (branching factor), random, and Ramanujan graphs
+        num_edges: int | None = None,  # used to upper-bound the total number of edges in the graph
     ) -> "Graph[T]":
         if topology is not None and adjacency_matrix is not None:
             raise ValueError("topology and adjacency matrix cannot be provided together")
@@ -149,6 +163,19 @@ class Graph[T]:
             raise ValueError("Either num_nodes or nodes must be provided")
         elif num_nodes is not None and node_factory is None:
             raise ValueError("node_factory must be provided if num_nodes is provided")
+
+        edge_budget_topologies = {
+            GraphTopology.CLIQUE_DISTRIBUTED_LEAVES,
+            GraphTopology.CLIQUE_SINGLE_HUB_LEAVES,
+            GraphTopology.HUB_FIRST,
+            GraphTopology.BIPARTITE_MULTIHUB,
+        }
+
+        if topology in edge_budget_topologies:
+            if num_nodes is None:
+                raise ValueError("num_nodes must be provided")
+            elif num_edges is None:
+                raise ValueError("num_edges must be provided")
 
         match topology:
             case GraphTopology.COMPLETE:
@@ -185,6 +212,14 @@ class Graph[T]:
                 adjacency_matrix = nx.to_numpy_array(nx.wheel_graph(num_nodes))
             case GraphTopology.RAMANUJAN:
                 adjacency_matrix = nx.to_numpy_array(ramanujan_graph(num_nodes, degree))
+            case GraphTopology.CLIQUE_DISTRIBUTED_LEAVES:
+                adjacency_matrix = nx.to_numpy_array(clique_leaves_graph(num_nodes, num_edges, distributed=True))
+            case GraphTopology.CLIQUE_SINGLE_HUB_LEAVES:
+                adjacency_matrix = nx.to_numpy_array(clique_leaves_graph(num_nodes, num_edges, distributed=False))
+            case GraphTopology.HUB_FIRST:
+                adjacency_matrix = nx.to_numpy_array(hub_first_graph(num_nodes, num_edges))
+            case GraphTopology.BIPARTITE_MULTIHUB:
+                adjacency_matrix = nx.to_numpy_array(bipartite_multihub_graph(num_nodes, num_edges))
             case None:
                 pass
             case _:
@@ -196,6 +231,77 @@ class Graph[T]:
             nodes=nodes,
             num_threads=num_threads,
         )
+
+
+def validate_edge_budget(num_nodes: int, num_edges: int) -> None:
+    if num_nodes < 1:
+        raise ValueError("num_nodes must be >= 1")
+
+    if not num_nodes - 1 <= num_edges <= num_nodes * (num_nodes - 1) // 2:
+        raise ValueError("Invalid edge budget for a connected simple graph")
+
+
+def clique_leaves_graph(num_nodes: int, num_edges: int, *, distributed: bool = True) -> nx.Graph:
+    validate_edge_budget(num_nodes, num_edges)
+
+    k = max(k for k in range(1, num_nodes + 1) if k * (k - 1) // 2 + num_nodes - k <= num_edges)
+
+    graph = nx.complete_graph(k)
+    graph.add_nodes_from(range(num_nodes))
+
+    for i in range(k, num_nodes):
+        hub = (i - k) % k if distributed else 0
+        graph.add_edge(hub, i)
+
+    remaining = num_edges - graph.number_of_edges()
+    candidates = [(u, v) for u in range(k) for v in range(k, num_nodes) if not graph.has_edge(u, v)]
+
+    if distributed:
+        degrees = dict(graph.degree())
+        candidates.sort(key=lambda edge: (degrees[edge[0]], degrees[edge[1]], edge))
+
+    graph.add_edges_from(candidates[:remaining])
+
+    return graph
+
+
+def hub_first_graph(num_nodes: int, num_edges: int) -> nx.Graph:
+    validate_edge_budget(num_nodes, num_edges)
+    graph = nx.empty_graph(num_nodes)
+    remaining = num_edges
+
+    for u in range(num_nodes):
+        for v in range(u + 1, num_nodes):
+            if remaining == 0:
+                return graph
+
+            graph.add_edge(u, v)
+            remaining -= 1
+
+    return graph
+
+
+def bipartite_multihub_graph(num_nodes: int, num_edges: int) -> nx.Graph:
+    validate_edge_budget(num_nodes, num_edges)
+
+    if num_nodes == 1:
+        return nx.empty_graph(1)
+
+    if num_edges > num_nodes**2 // 4:
+        raise ValueError("Edge budget exceeds the maximum for a bipartite graph")
+
+    k = next(k for k in range(1, num_nodes // 2 + 1) if k * (num_nodes - k) >= num_edges)
+
+    graph = nx.empty_graph(num_nodes)
+    nx.set_node_attributes(graph, {i: int(i >= k) for i in range(num_nodes)}, "bipartite")
+    graph.add_edges_from((0, v) for v in range(k, num_nodes))
+    graph.add_edges_from((u, k) for u in range(1, k))
+    remaining = num_edges - graph.number_of_edges()
+
+    candidates = [(u, v) for u in range(1, k) for v in range(k, num_nodes) if not graph.has_edge(u, v)]
+    graph.add_edges_from(candidates[:remaining])
+
+    return graph
 
 
 def random_graph(

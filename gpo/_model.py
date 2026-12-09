@@ -5,19 +5,25 @@ from scipy.optimize import minimize
 from scipy.special import roots_hermitenorm
 from sklearn.base import BaseEstimator
 
-from .link_functions import LinkFunction
+from .link_functions import LinkFunction, get_link_function, get_all_link_function_names
 
 
 class GataModel(BaseEstimator):
     def __init__(
         self,
         *,
-        link_function: LinkFunction | None = None,
+        link_function: LinkFunction | str | None = None,
         theta: tuple[float, ...] = (),
         mu: float = 1.0,
         sigma: float = 1.0,
         bounds: tuple[tuple[float | None, float | None], ...] | None = None,
     ) -> None:
+        try:
+            if isinstance(link_function, str):
+                link_function = get_link_function(link_function)
+        except KeyError:
+            raise ValueError(f"Invalid link function: {link_function}; must be one of {get_all_link_function_names()}")
+
         self.link_function = link_function
         self.theta = theta
         self.mu = mu

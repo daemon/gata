@@ -10,6 +10,7 @@ from gpo.chat import (
     rate_limit,
     retry,
 )
+from gpo.evaluate import StringLengthEvaluator, AgentGraphEvaluatorExecutor
 from gpo.graph import AgentGraph
 
 
@@ -58,7 +59,7 @@ def main() -> None:
             name=f"agent_{next(range_iter)}",
             completion=rate_limit(
                 retry(completion(
-                    initializer=azure_initializer(**gpt6_kwargs)
+                    initializer=azure_initializer(**gpt5_kwargs)
                 )),
                 max_requests=850,
                 max_tokens=850000,
@@ -82,7 +83,10 @@ def main() -> None:
                 instruction=f"Pick the most complicated poem that you have seen so far (including your own) and make it even more complicated while still keeping it five words long about {args.subject}. Respond with the poem only.",
                 # instruction=f"Pick the most concise proof that you have seen so far (including your own) of Hall's marriage theorem and make it even more concise. Respond with the full self-contained proof only.",
             )}]))
-            lengths = []
+
+            evaluator = AgentGraphEvaluatorExecutor([StringLengthEvaluator()])
+            metric_graph = evaluator.submit(graph)
+            lengths = [x.metric[StringLengthEvaluator.name].value for x in metric_graph.nodes]
 
             for agent, response in responses.items():
                 print(f"{agent.name}: {agent.last_message_content()}")

@@ -4,7 +4,30 @@ import numpy as np
 from scipy.special import expit, logit, ndtr, ndtri
 
 
+__all__ = [
+    "IdentityLink",
+    "ExponentialLink",
+    "Expm1Link",
+    "SigmoidLink",
+    "SoftplusLink",
+    "TanhLink",
+    "ArctanLink",
+    "ProbitLink",
+    "GompertzLink",
+    "AsinhLink",
+    "SinhLink",
+    "PowerLink",
+    "ResidualTanhLink",
+    "SoftsignLink",
+    "get_link_function",
+    "get_all_link_function_names",
+]
+
+
 class LinkFunction(Protocol):
+    @property
+    def name(self) -> str: ...
+
     def __call__(self, x: np.ndarray, theta: np.ndarray) -> np.ndarray: ...
 
     def inverse(self, y: np.ndarray, theta: np.ndarray) -> np.ndarray: ...
@@ -14,6 +37,7 @@ class LinkFunction(Protocol):
 
 class IdentityLink:
     """g(x) = x."""
+    name = "identity"
 
     def __call__(self, x: np.ndarray, theta: np.ndarray) -> np.ndarray:
         return x
@@ -30,6 +54,7 @@ LinearLink = IdentityLink
 
 class ExponentialLink:
     """g(x) = exp(x)."""
+    name = "exponential"
 
     def __call__(self, x: np.ndarray, theta: np.ndarray) -> np.ndarray:
         return np.exp(x)
@@ -43,6 +68,7 @@ class ExponentialLink:
 
 class Expm1Link:
     """g(x) = exp(x) - 1."""
+    name = "expm1"
 
     def __call__(self, x: np.ndarray, theta: np.ndarray) -> np.ndarray:
         return np.expm1(x)
@@ -56,7 +82,8 @@ class Expm1Link:
 
 class SigmoidLink:
     """g(x) = K * sigmoid(x)."""
-
+    name = "sigmoid"
+    
     def __call__(self, x: np.ndarray, theta: np.ndarray) -> np.ndarray:
         (K,) = theta
         return K * expit(x)
@@ -72,7 +99,8 @@ class SigmoidLink:
 
 class SoftplusLink:
     """g(x) = alpha * log(1 + exp(x))."""
-
+    name = "softplus"
+    
     def __call__(self, x: np.ndarray, theta: np.ndarray) -> np.ndarray:
         (alpha,) = theta
         return alpha * np.logaddexp(0, x)
@@ -90,7 +118,8 @@ class SoftplusLink:
 
 class TanhLink:
     """g(x) = K * tanh(x)."""
-
+    name = "tanh"
+    
     def __call__(self, x: np.ndarray, theta: np.ndarray) -> np.ndarray:
         (K,) = theta
         return K * np.tanh(x)
@@ -106,7 +135,8 @@ class TanhLink:
 
 class ArctanLink:
     """g(x) = K * (atan(x) / pi + 0.5)."""
-
+    name = "arctan"
+    
     def __call__(self, x: np.ndarray, theta: np.ndarray) -> np.ndarray:
         (K,) = theta
         return K * (np.arctan(x) / np.pi + 0.5)
@@ -123,7 +153,8 @@ class ArctanLink:
 
 class ProbitLink:
     """g(x) = K * Phi(x)."""
-
+    name = "probit"
+    
     def __call__(self, x: np.ndarray, theta: np.ndarray) -> np.ndarray:
         (K,) = theta
         return K * ndtr(x)
@@ -140,7 +171,8 @@ class ProbitLink:
 
 class GompertzLink:
     """g(x) = K * exp(-exp(-x))."""
-
+    name = "gompertz"
+    
     def __call__(self, x: np.ndarray, theta: np.ndarray) -> np.ndarray:
         (K,) = theta
         return K * np.exp(-np.exp(-x))
@@ -156,7 +188,8 @@ class GompertzLink:
 
 class AsinhLink:
     """g(x) = alpha * asinh(x)."""
-
+    name = "asinh"
+    
     def __call__(self, x: np.ndarray, theta: np.ndarray) -> np.ndarray:
         (alpha,) = theta
         return alpha * np.arcsinh(x)
@@ -173,7 +206,8 @@ class AsinhLink:
 
 class SinhLink:
     """g(x) = alpha * sinh(x)."""
-
+    name = "sinh"
+    
     def __call__(self, x: np.ndarray, theta: np.ndarray) -> np.ndarray:
         (alpha,) = theta
         return alpha * np.sinh(x)
@@ -189,7 +223,8 @@ class SinhLink:
 
 class PowerLink:
     """g(x) = alpha * sign(x) * ((1 + |x|)**p - 1)."""
-
+    name = "power"
+    
     def __call__(self, x: np.ndarray, theta: np.ndarray) -> np.ndarray:
         alpha, p = theta
         return alpha * np.sign(x) * np.expm1(p * np.log1p(np.abs(x)))
@@ -205,7 +240,8 @@ class PowerLink:
 
 class ResidualTanhLink:
     """g(x) = alpha * x + K * tanh(x)."""
-
+    name = "residual_tanh"
+    
     def __call__(self, x: np.ndarray, theta: np.ndarray) -> np.ndarray:
         alpha, K = theta
         return alpha * x + K * np.tanh(x)
@@ -233,6 +269,7 @@ class ResidualTanhLink:
 
 class SoftsignLink:
     """g(x) = K * x / (1 + |x|)."""
+    name = "softsign"
 
     def __call__(self, x: np.ndarray, theta: np.ndarray) -> np.ndarray:
         (K,) = theta
@@ -245,3 +282,31 @@ class SoftsignLink:
     def log_abs_det_jacobian(self, y: np.ndarray, theta: np.ndarray) -> np.ndarray:
         (K,) = theta
         return np.log(K) - 2 * np.log(K - np.abs(y))
+
+
+ALL_LINK_FUNCTIONS = [
+    IdentityLink,
+    ExponentialLink,
+    Expm1Link,
+    SigmoidLink,
+    SoftplusLink,
+    TanhLink,
+    ArctanLink,
+    ProbitLink,
+    GompertzLink,
+    AsinhLink,
+    SinhLink,
+    PowerLink,
+    ResidualTanhLink,
+    SoftsignLink,
+]
+
+LINK_FUNCTION_MAP = {link.name: link for link in ALL_LINK_FUNCTIONS}
+
+
+def get_link_function(name: str) -> LinkFunction:
+    return LINK_FUNCTION_MAP[name]()
+
+
+def get_all_link_function_names() -> list[str]:
+    return [link.name for link in ALL_LINK_FUNCTIONS]

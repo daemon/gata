@@ -8,6 +8,9 @@ from ..chat.message import ChatHistory, string_content
 
 
 class Evaluator[InputType](Protocol):
+    @property
+    def name(self) -> str: ...
+
     def evaluate(self, input: InputType) -> Metric: ...
 
 
@@ -23,7 +26,7 @@ class AgentGraphEvaluatorExecutor:
 
     def submit(self, agent_graph: AgentGraph, metric_name: str = "multimetric") -> Graph[AgentResult]:
         return agent_graph.transform(
-            lambda agent: AgentResult(
+            lambda agent, _: AgentResult(
                 agent=agent,
                 metric=MultiMetric(
                     name=metric_name,
@@ -36,10 +39,12 @@ class AgentGraphEvaluatorExecutor:
         )
 
 
-class StringLengthEvaluator(Evaluator[ChatHistory]):
+class StringLengthEvaluator:
+    name = "string_length"
+
     def evaluate(self, history: ChatHistory) -> Metric[int]:
         return Metric(
-            name="string_length",
+            name=self.name,
             description="The string length of the last message in the chat history",
             value=len(string_content(history[-1])),
         )
