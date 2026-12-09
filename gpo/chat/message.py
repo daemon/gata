@@ -4,10 +4,14 @@ from litellm.chat_completions.dispatch import ModelResponse, CustomStreamWrapper
 from litellm.types.utils import Message
 
 
-__all__ = ["string_content"]
+__all__ = ["string_content", "ChatMessage", "ChatHistory"]
 
 
-def string_content(chat_result: Message | ChatResult | dict[str, Any] | str) -> str:
+type ChatMessage = Message | str | ChatResult | dict[str, Any]
+type ChatHistory = list[ChatMessage]
+
+
+def string_content(chat_result: ChatMessage) -> str:
     match chat_result:
         case ModelResponse() | CustomStreamWrapper():
             return chat_result.choices[0].message.content
