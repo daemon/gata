@@ -37,7 +37,7 @@ class Graph[T]:
     
     def shutdown(self) -> None:
         self.executor.shutdown()
-    
+
     def neighbors(self, node: T) -> list[T]:
         return list(self.graph.neighbors(node))
 

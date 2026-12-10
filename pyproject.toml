@@ -1,18 +1,18 @@
 [project]
-name = "gpo"
+name = "gata"
 version = "0.1.0"
-description = "Graphon policy optimization"
+description = "Great agents think alike"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
-    "azure-identity>=1.27.1",
-    "litellm>=1.112.2",
-    "matplotlib>=3.11.2",
-    "networkx>=3.7",
-    "numpy>=2.5.5",
-    "pandas>=3.1.2",
-    "pydantic>=2.14.4",
-    "scikit-learn>=1.9.1",
+    "azure-identity~=1.27.1",
+    "litellm~=1.112.2",
+    "matplotlib~=3.11.2",
+    "networkx~=3.7",
+    "numpy~=2.5.5",
+    "pandas~=3.1.2",
+    "pydantic~=2.14.4",
+    "scikit-learn~=1.9.1",
 ]
 
 [build-system]
@@ -20,4 +20,4 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["gpo", "gpo.*"]
+include = ["gata", "gata.*"]
