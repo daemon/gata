@@ -1,2 +1,2 @@
-from ._base import Task
-from ._toy import ShortStoryTask
+from ._base import Task, chain_tasks, MessagePrinter
+from ._toy import ShortStoryTask, MaxCutTask

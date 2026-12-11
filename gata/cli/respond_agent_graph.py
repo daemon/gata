@@ -1,5 +1,6 @@
 import argparse
 import itertools
+import os
 import uuid
 
 from ..chat import (
@@ -10,7 +11,7 @@ from ..chat import (
     retry,
 )
 from ..graph import AgentGraph, AgentGraphRunner
-from ..tasks import ShortStoryTask
+from ..tasks import ShortStoryTask, chain_tasks, MessagePrinter, MaxCutTask
 
 
 def main() -> None:
@@ -30,7 +31,7 @@ def main() -> None:
     gpt6_kwargs = dict(
         credential_type="cli",
         model="azure/gpt-6.1-sol",
-        api_base="https://v-rap-m8yq621i-polandcentral.cognitiveservices.azure.com/",
+        api_base=os.environ["AZURE_API_BASE"],
         reasoning_effort="low",
         api_version="2025-04-01-preview",
         max_tokens=1000,
@@ -39,7 +40,7 @@ def main() -> None:
     gpt5_kwargs = dict(
         credential_type="cli",
         model="azure/gpt-5.6-sol",
-        api_base="https://v-rap-m8yq621i-polandcentral.cognitiveservices.azure.com/",
+        api_base=os.environ["AZURE_API_BASE"],
         reasoning_effort="none",
         api_version="2025-04-01-preview",
         max_tokens=1000,
@@ -63,9 +64,9 @@ def main() -> None:
             ),
         )
     )
-    task = ShortStoryTask.generate()
+    task = MaxCutTask.generate(num_vertices=40)
     runner = AgentGraphRunner()
-    future = runner.run_task(graph, task, num_rounds=args.num_rounds)
+    future = runner.run_task(graph, chain_tasks(task, MessagePrinter()), num_rounds=args.num_rounds)
     graphs = future.result()
 
     for i, graph in enumerate(graphs):

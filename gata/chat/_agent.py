@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
 from typing import Any, Final, Iterable, Self
+import copy
 import uuid
 import hashlib
 
@@ -49,7 +50,18 @@ class Agent:
         self.short_hash = hashlib.sha256(self.uuid.encode()).hexdigest()[:12]
         self.messages: ChatHistory = []
         self.inbox: Final[AgentInbox] = AgentInbox()
-    
+  
+    def __deepcopy__(self, memo: dict[int, Any]) -> Self:
+        obj = type(self).__new__(type(self))
+        obj.uuid = self.uuid
+        memo[id(self)] = obj
+
+        for key, value in vars(self).items():
+            if key != "uuid":
+                setattr(obj, key, copy.deepcopy(value, memo))
+
+        return obj
+
     def last_message_content(self) -> str:
         return string_content(self.messages[-1])
 
