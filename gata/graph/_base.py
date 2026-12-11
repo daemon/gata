@@ -1,4 +1,5 @@
 from enum import StrEnum
+import copy
 from typing import Self, Callable, Iterable, Any, Hashable
 from concurrent.futures import ThreadPoolExecutor
 
@@ -29,6 +30,16 @@ class Graph[T]:
         self.num_threads = num_threads
         self.executor = ThreadPoolExecutor(max_workers=num_threads)
     
+    def __deepcopy__(self, memo: dict[int, Any]) -> Self:
+        obj = type(self).__new__(type(self))
+        memo[id(self)] = obj
+
+        obj.graph = copy.deepcopy(self.graph, memo)
+        obj.num_threads = self.num_threads
+        obj.executor = self.executor   # executor is shared between graphs
+
+        return obj
+
     def __enter__(self) -> Self:
         return self
     

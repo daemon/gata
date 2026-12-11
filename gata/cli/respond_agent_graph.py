@@ -1,17 +1,16 @@
 import argparse
 import itertools
-import json
 import uuid
 
-from gpo.chat import (
+from ..chat import (
     Agent,
     azure_initializer,
     completion,
     rate_limit,
     retry,
 )
-from gpo.evaluate import StringLengthEvaluator, AgentGraphEvaluatorExecutor
-from gpo.graph import AgentGraph
+from ..graph import AgentGraph, AgentGraphRunner
+from ..tasks import ShortStoryTask
 
 
 def main() -> None:
@@ -25,9 +24,7 @@ def main() -> None:
         choices=["complete", "star", "ring", "mesh", "random", "single", "tree", "wheel", "circulant", "ramanujan"]
     )
     parser.add_argument("--degree", "-d", type=int, default=3)
-    parser.add_argument("--subject", "-s", type=str, default="a cat")
     parser.add_argument("--num-rounds", "-r", type=int, default=3)
-    parser.add_argument("--output-jsonl", "-o", type=str, default="output.jsonl")
     args = parser.parse_args()
     range_iter = iter(itertools.count())
     gpt6_kwargs = dict(
@@ -66,49 +63,17 @@ def main() -> None:
             ),
         )
     )
+    task = ShortStoryTask.generate()
+    runner = AgentGraphRunner()
+    future = runner.run_task(graph, task, num_rounds=args.num_rounds)
+    graphs = future.result()
 
-    with graph:
-        graph.broadcast([{"role": "user", "content": f"Write a five-word poem about {args.subject}."}])
-        # graph.broadcast([{"role": "user", "content": f"Write a concise proof of Hall's marriage theorem."}])
-        responses = graph.map(lambda agent: agent.last_message_content())
+    for i, graph in enumerate(graphs):
+        print(f"Round {i+1}:")
+        for agent in graph.agents:
+            print(f"{agent.name}: {agent.last_message_content()}")
+        print()
 
-        for agent, response in responses.items():
-            print(f"{agent.name}: {response}")
-            print()
-
-        for round_num in range(args.num_rounds):
-            print(f"Round {round_num + 1}")
-            graph.propagate(lambda agent, neighbors: agent.send_all(agent.last_message_content(), neighbors))
-            responses = graph.map(lambda agent: agent.completion([{"role": "user", "content": agent.inbox.format(
-                instruction=f"Pick the most complicated poem that you have seen so far (including your own) and make it even more complicated while still keeping it five words long about {args.subject}. Respond with the poem only.",
-                # instruction=f"Pick the most concise proof that you have seen so far (including your own) of Hall's marriage theorem and make it even more concise. Respond with the full self-contained proof only.",
-            )}]))
-
-            evaluator = AgentGraphEvaluatorExecutor([StringLengthEvaluator()])
-            metric_graph = evaluator.submit(graph)
-            lengths = [x.metric[StringLengthEvaluator.name].value for x in metric_graph.nodes]
-
-            for agent, response in responses.items():
-                print(f"{agent.name}: {agent.last_message_content()}")
-                lengths.append(len(agent.last_message_content()))
-                print()
-
-            with open(args.output_jsonl, "a") as f:
-                for agent, response in responses.items():
-                    f.write(json.dumps({
-                        "trial_id": trial_id,
-                        "agent": agent.name,
-                        "response": agent.last_message_content(),
-                        "round": round_num,
-                        "subject": args.subject,
-                        "topology": args.topology,
-                        "num_agents": args.num_agents,
-                        "num_rounds": args.num_rounds,
-                        "degree": args.degree,
-                    }) + "\n")
-            print(f"Average length: {sum(lengths) / len(lengths)}")
-        
-        responses = graph.map(lambda agent: agent.last_message_content())
 
 
 if __name__ == "__main__":

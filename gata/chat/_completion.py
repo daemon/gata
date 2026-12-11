@@ -1,10 +1,10 @@
 import asyncio
-import enum
 from collections import namedtuple, deque
 from dataclasses import dataclass, field
 from functools import partial
-from typing import Any, Callable, Coroutine, Literal, Protocol
+from typing import Any, Callable, Coroutine, Literal, Protocol, Self
 from threading import Lock
+import copy
 import time
 
 from azure.identity import (
@@ -206,6 +206,20 @@ class RateLimiter:
             [0] * time_window_seconds, maxlen=time_window_seconds
         )
         self._current_second = int(time.monotonic())
+    
+    def __deepcopy__(self, memo: dict[int, Any]) -> Self:
+        obj = type(self).__new__(type(self))
+        memo[id(self)] = obj
+
+        obj.lock = Lock()
+        memo[id(self.lock)] = obj.lock
+
+        with self.lock:
+            for key, value in vars(self).items():
+                if key != "lock":
+                    setattr(obj, key, copy.deepcopy(value, memo))
+
+        return obj
 
     def _sync_window(self) -> None:
         now = int(time.monotonic())

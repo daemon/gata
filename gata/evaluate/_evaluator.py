@@ -1,10 +1,12 @@
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Protocol, TYPE_CHECKING
 
 from ..chat import Agent
-from ..graph import AgentGraph, Graph
 from ._metric import Metric, MultiMetric
 from ..chat.message import ChatHistory, string_content
+
+if TYPE_CHECKING:
+    from ..graph import AgentGraph, Graph
 
 
 class Evaluator[InputType](Protocol):
@@ -24,7 +26,7 @@ class AgentGraphEvaluatorExecutor:
     def __init__(self, evaluators: list[Evaluator[ChatHistory]]) -> None:
         self.evaluators = evaluators
 
-    def submit(self, agent_graph: AgentGraph, metric_name: str = "multimetric") -> Graph[AgentResult]:
+    def submit(self, agent_graph: "AgentGraph", metric_name: str = "multimetric") -> "Graph[AgentResult]":
         return agent_graph.transform(
             lambda agent, _: AgentResult(
                 agent=agent,
