@@ -6,9 +6,9 @@ import joblib
 import numpy as np
 from tqdm import trange
 
-from gpo.link_functions import get_all_link_function_names
-from gpo.graph import Graph, GataNode, GataGraphStepper, GraphTopology
-from gpo import GataModel
+from mag.link_functions import get_all_link_function_names
+from mag.graph import Graph, GataNode, GataGraphStepper, GraphTopology
+from mag import GataModel
 
 
 def main() -> None:

@@ -8,7 +8,7 @@ from sklearn.base import BaseEstimator
 from .link_functions import LinkFunction, get_link_function, get_all_link_function_names
 
 
-class GataModel(BaseEstimator):
+class MAGModel(BaseEstimator):
     def __init__(
         self,
         *,
